@@ -1,10 +1,19 @@
 {
+  "id": "./index.html",
   "name": "SMARTJUICE - Fast-Food",
   "short_name": "SMARTJUICE",
   "start_url": "index.html",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#FFF8F0",
   "theme_color": "#FF7A00",
   "description": "Jus frais, tacos et chawarma. Commande et suivi en temps réel.",
-  "icons": []
+  "icons": [
+    {
+      "src": "Logo_smart-removebg-preview.png",
+      "sizes": "496x503",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }

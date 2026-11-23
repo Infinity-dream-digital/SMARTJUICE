@@ -4,16 +4,40 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SMARTJUICE — Fast-Food | Dégustez</title>
-  <meta name="description" content="SmartJuice — Jus frais, tacos, chawarma. Commande en ligne et suis ta commande en temps réel." />
+  <meta name="description" content="SmartJuice — Jus frais, tacos, chawarma. Commande en ligne et retrouve le suivi de ta commande." />
+  <meta name="theme-color" content="#FF7A00" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+  <script>
+    try {
+      if (localStorage.getItem('smartjuice_theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch (error) {
+      console.error('Impossible de lire la préférence de thème :', error);
+    }
+  </script>
+  <script src="site-ui.js?v=1" defer></script>
   <meta property="og:image" content="https://bolt.new/static/og_default.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
 </head>
-<body>
+<body class="is-loading">
+  <div class="preloader" id="preloader" role="status" aria-label="Chargement de SmartJuice">
+    <video class="preloader-video" autoplay loop muted playsinline aria-hidden="true">
+      <source src="From Klickpin.com- Unique vision board ideas that bring together comfort beauty and useful ideas you will actually try for people who want stylish.mp4" type="video/mp4">
+    </video>
+    <div class="preloader-overlay"></div>
+    <div class="preloader-content">
+      <img src="Logo_smart-removebg-preview.png" alt="Logo SmartJuice" class="preloader-logo">
+      <p class="preloader-name">SMARTJUICE</p>
+      <div class="preloader-gauge" role="progressbar" aria-label="Progression du chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="preloader-progress"></div>
+      </div>
+      <p class="preloader-caption">Préparation de votre expérience...</p>
+    </div>
+  </div>
 
   <header class="topbar">
   <a class="logo" href="index.html">
@@ -32,34 +56,51 @@
 
   <div class="hero-content">
     <h1>Frais. Rapide.<br><span class="hero-accent">Dégustez.</span></h1>
-    <p>Jus pressés, tacos croustillants, chawarma fondants. Commande en 30 secondes, suis en temps réel.</p>
+    <p>Jus pressés, tacos croustillants, chawarma fondants. Commande en 30 secondes et retrouve ton suivi.</p>
   </div>
 </section>
 
-<!-- Section Explicative -->
-<section style="background: var(--soft, #f8f9fa); padding: 20px; border-radius: 12px; margin-bottom: 24px; text-align: center;">
-  <h2 style="font-size: 18px; font-weight: 700; margin-bottom: 12px;">💡 Comment ça marche ?</h2>
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; font-size: 13px;">
-    <div style="background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-      <span style="font-size: 20px;">1️⃣</span>
-      <p style="margin-top: 4px; font-weight: 600;">Passe ta commande</p>
-      <span style="color: #666; font-size: 11px;">Choisis tes plats et valide ton panier.</span>
-    </div>
-    <div style="background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-      <span style="font-size: 20px;">2️⃣</span>
-      <p style="margin-top: 4px; font-weight: 600;">Reçois ton ticket</p>
-      <span style="color: #666; font-size: 11px;">Récupère ton code unique de suivi.</span>
-    </div>
-    <div style="background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-      <span style="font-size: 20px;">3️⃣</span>
-      <p style="margin-top: 4px; font-weight: 600;">Suis la préparation</p>
-      <span style="color: #666; font-size: 11px;">Indique si tu viens ou si ton Yango arrive.</span>
+<section class="how-section" id="howSection" aria-label="Comment ça marche">
+  <h2 class="how-title">Comment ça marche ?</h2>
+  <div class="how-carousel-shell">
+    <div class="how-carousel" role="region" aria-roledescription="carrousel" aria-label="Les étapes de commande" aria-hidden="true" inert>
+      <article class="how-slide is-active" style="--slide-image: url('https://images.unsplash.com/photo-1552332386-f8dd00dc2f85?auto=format&amp;fit=crop&amp;w=1400&amp;q=85')" aria-hidden="false">
+        <div class="how-slide-content">
+          <span class="how-step">ÉTAPE 01</span>
+          <h3>Passe ta commande</h3>
+          <p>Choisis tes plats préférés et valide ton panier en quelques instants.</p>
+        </div>
+      </article>
+      <article class="how-slide" style="--slide-image: url('https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&amp;fit=crop&amp;w=1400&amp;q=85')" aria-hidden="true">
+        <div class="how-slide-content">
+          <span class="how-step">ÉTAPE 02</span>
+          <h3>Reçois ton ticket</h3>
+          <p>Après confirmation, garde ton code unique pour retrouver ta commande.</p>
+        </div>
+      </article>
+      <article class="how-slide" style="--slide-image: url('https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&amp;fit=crop&amp;w=1400&amp;q=85')" aria-hidden="true">
+        <div class="how-slide-content">
+          <span class="how-step">ÉTAPE 03</span>
+          <h3>Suis la préparation</h3>
+          <p>Entre ton code pour suivre ta commande et nous dire comment tu la récupères.</p>
+        </div>
+      </article>
+      <div class="how-carousel-controls">
+        <button class="how-arrow" type="button" data-direction="-1" aria-label="Étape précédente">‹</button>
+        <div class="how-dots" aria-label="Choisir une étape">
+          <button class="how-dot is-active" type="button" aria-label="Afficher l'étape 1" aria-current="true"></button>
+          <button class="how-dot" type="button" aria-label="Afficher l'étape 2"></button>
+          <button class="how-dot" type="button" aria-label="Afficher l'étape 3"></button>
+        </div>
+        <button class="how-arrow" type="button" data-direction="1" aria-label="Étape suivante">›</button>
+      </div>
     </div>
   </div>
 </section>
 
   <main class="menu-page">
-    <div class="cat-tabs" id="catTabs">
+  <h2 class="menu-title">Notre menu <span>20 plats à découvrir</span></h2>
+  <div class="cat-tabs" id="catTabs">
   <button class="cat-tab active" data-cat="all">Tous</button>
   <button class="cat-tab" data-cat="tacos">🌮 Tacos</button>
   <button class="cat-tab" data-cat="burger">🍔 Burger</button>
@@ -104,18 +145,130 @@
     </div>
   </div>
 
+  <a class="location-fab" href="localisation.html" aria-label="Voir la localisation de Smart Juice">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+      <circle cx="12" cy="10" r="2.5"></circle>
+    </svg>
+    <span>Localisation</span>
+  </a>
+
   <footer class="footer">
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="logo-icon">🥤</span>
         <span class="logo-text"><strong>SMART</strong><span>JUICE</span></span>
       </div>
-      <p class="footer-desc">Jus frais, tacos, chawarma. Commande en ligne, suis en temps réel.</p>
+      <p class="footer-desc">Jus frais, tacos, chawarma. Commande en ligne et retrouve ton suivi.</p>
+      <div class="footer-actions">
+        <button class="site-tool-btn" id="themeToggle" type="button" aria-pressed="false">
+          <span class="site-tool-icon" aria-hidden="true">🌙</span>
+          <span class="site-tool-label">Mode sombre</span>
+        </button>
+        <button class="site-tool-btn install-app-btn" id="installAppBtn" type="button">
+          <span class="site-tool-icon" aria-hidden="true">📲</span>
+          <span>Installer l’app</span>
+        </button>
+      </div>
+      <p class="install-app-status" id="installAppStatus" role="status" aria-live="polite"></p>
       <p class="footer-company" id="footerCompany" ondblclick="window.location.href='admin.html'">Digital Dream</p>
       <p class="footer-copy">© 2026 SmartJuice · Tous droits réservés</p>
     </div>
   </footer>
 
-  <script type="module" src="app.js"></script>
+  <script>
+    (() => {
+      const preloader = document.getElementById('preloader');
+      const gauge = preloader.querySelector('.preloader-gauge');
+      const progress = preloader.querySelector('.preloader-progress');
+      const duration = 5000;
+      const start = performance.now();
+
+      const updateProgress = (now) => {
+        const percentage = Math.min(((now - start) / duration) * 100, 100);
+        progress.style.width = `${percentage}%`;
+        gauge.setAttribute('aria-valuenow', String(Math.round(percentage)));
+
+        if (percentage < 100) {
+          requestAnimationFrame(updateProgress);
+          return;
+        }
+
+        preloader.classList.add('is-hidden');
+        document.body.classList.remove('is-loading');
+        window.setTimeout(() => preloader.remove(), 700);
+      };
+
+      requestAnimationFrame(updateProgress);
+    })();
+  </script>
+  <script>
+    (() => {
+      const section = document.getElementById('howSection');
+      const carousel = section.querySelector('.how-carousel');
+      const slides = Array.from(section.querySelectorAll('.how-slide'));
+      const dots = Array.from(section.querySelectorAll('.how-dot'));
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let activeIndex = 0;
+      let slideTimer;
+      let hasStarted = false;
+      let isVisible = false;
+
+      const showSlide = (index) => {
+        activeIndex = (index + slides.length) % slides.length;
+        slides.forEach((slide, slideIndex) => {
+          const isActive = slideIndex === activeIndex;
+          slide.classList.toggle('is-active', isActive);
+          slide.setAttribute('aria-hidden', String(!isActive));
+        });
+        dots.forEach((dot, dotIndex) => {
+          const isActive = dotIndex === activeIndex;
+          dot.classList.toggle('is-active', isActive);
+          if (isActive) dot.setAttribute('aria-current', 'true');
+          else dot.removeAttribute('aria-current');
+        });
+      };
+
+      const stopSlideshow = () => {
+        window.clearInterval(slideTimer);
+        slideTimer = undefined;
+      };
+
+      const startSlideshow = () => {
+        stopSlideshow();
+        if (isVisible && hasStarted && !reducedMotion) {
+          slideTimer = window.setInterval(() => showSlide(activeIndex + 1), 3000);
+        }
+      };
+
+      section.querySelectorAll('.how-arrow').forEach((button) => {
+        button.addEventListener('click', () => {
+          showSlide(activeIndex + Number(button.dataset.direction));
+          startSlideshow();
+        });
+      });
+      dots.forEach((dot, index) => {
+        dot.addEventListener('click', () => {
+          showSlide(index);
+          startSlideshow();
+        });
+      });
+
+      const observer = new IntersectionObserver(([entry]) => {
+        isVisible = entry.isIntersecting;
+        if (isVisible && !hasStarted) {
+          hasStarted = true;
+          section.classList.add('is-started');
+          carousel.setAttribute('aria-hidden', 'false');
+          carousel.removeAttribute('inert');
+        }
+        if (isVisible) startSlideshow();
+        else stopSlideshow();
+      }, { threshold: 0.4 });
+
+      observer.observe(section);
+    })();
+  </script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

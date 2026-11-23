@@ -4,10 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reçu — SMARTJUICE</title>
+  <meta name="theme-color" content="#FF7A00" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+  <script>
+    try {
+      if (localStorage.getItem('smartjuice_theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch (error) {
+      console.error('Impossible de lire la préférence de thème :', error);
+    }
+  </script>
+  <script src="site-ui.js?v=1" defer></script>
 </head>
 <body class="recu-page">
   <div class="recu-card">

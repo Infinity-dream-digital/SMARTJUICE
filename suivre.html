@@ -4,10 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Suivre ma commande — SMARTJUICE</title>
+  <meta name="theme-color" content="#FF7A00" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+  <script>
+    try {
+      if (localStorage.getItem('smartjuice_theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch (error) {
+      console.error('Impossible de lire la préférence de thème :', error);
+    }
+  </script>
+  <script src="site-ui.js?v=1" defer></script>
 </head>
 <body>
 
@@ -19,7 +28,7 @@
         <span class="logo-text"><strong>SMART</strong><span>JUICE</span></span>
       </a>
       <h1>Suivre ma commande</h1>
-      <p>Entres ton code pour voir l'état de ta commande en temps réel.</p>
+      <p>Entre ton code pour retrouver le suivi de ta commande sur ce navigateur.</p>
       <form onsubmit="lookupCode(event)">
         <input type="text" class="code-input" id="codeInput" maxlength="7" placeholder="SJ-____" autocomplete="off" autofocus />
         <button type="submit" class="code-btn">VOIR →</button>
@@ -67,10 +76,7 @@
     <a href="suivre.html" class="code-back" style="text-align:center;display:block;margin-top:20px">← Réessayer</a>
   </div>
 
-  <script type="module">
-    import { db } from './firebase-config.js';
-    import { collection, query, where, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
+  <script>
     const $ = (id) => document.getElementById(id);
     const fmt = (n) => n.toLocaleString('fr-FR') + ' F';
 
@@ -83,8 +89,8 @@
     ];
 
     let currentOrder = null;
-    let currentOrderId = null;
     let lastStatus = null;
+    let activeTrackingCode = null;
 
     // Récupérer le code dans l'URL
     const params = new URLSearchParams(window.location.search);
@@ -112,52 +118,63 @@
     };
 
     function startTracking(code) {
-      const q = query(collection(db, "orders"), where("tracking_code", "==", code));
+      activeTrackingCode = code;
+      let orders;
+      try {
+        orders = JSON.parse(localStorage.getItem('smartjuice_orders') || '[]');
+      } catch (error) {
+        console.error('Erreur de lecture des commandes locales :', error);
+        $('codeError').textContent = 'Impossible de lire les commandes enregistrées dans ce navigateur.';
+        return;
+      }
+      const order = Array.isArray(orders)
+        ? orders.find(item => item.tracking_code === code)
+        : null;
 
-      // Écoute en temps réel via Firebase
-      onSnapshot(q, (snapshot) => {
-        if (snapshot.empty) {
+      if (!order) {
           $('codeEntryView').style.display = 'none';
           $('trackingView').style.display = 'none';
           $('notFoundView').style.display = 'block';
           return;
-        }
+      }
 
-        const docSnap = snapshot.docs[0];
-        currentOrderId = docSnap.id;
-        currentOrder = docSnap.data();
+      const oldStatus = lastStatus;
+      currentOrder = order;
+      lastStatus = currentOrder.status;
 
-        const oldStatus = lastStatus;
-        lastStatus = currentOrder.status;
+      $('codeEntryView').style.display = 'none';
+      $('notFoundView').style.display = 'none';
+      $('trackingView').style.display = 'block';
+      $('trackCode').textContent = currentOrder.tracking_code;
 
-        $('codeEntryView').style.display = 'none';
-        $('notFoundView').style.display = 'none';
-        $('trackingView').style.display = 'block';
-        $('trackCode').textContent = currentOrder.tracking_code;
+      renderTracking(currentOrder);
 
-        renderTracking(currentOrder);
-
-        // Déclencher alerte/son en cas de changement de statut
-        if (oldStatus && oldStatus !== currentOrder.status) {
-          playSound();
-          vibrate();
-          notify(currentOrder);
-        }
-      });
+      if (oldStatus && oldStatus !== currentOrder.status) {
+        playSound();
+        vibrate();
+        notify(currentOrder);
+      }
 
       if ('Notification' in window && Notification.permission === 'default') {
         Notification.requestPermission();
       }
     }
 
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'smartjuice_orders' && activeTrackingCode) {
+        startTracking(activeTrackingCode);
+      }
+    });
+
    function renderTracking(order) {
-  const statusOrder = ['new', 'preparing', 'ready', 'completed'];
+  const statusOrder = ['new', 'preparing', 'ready', 'out', 'completed'];
   const currentIdx = statusOrder.indexOf(order.status);
 
   const statusMap = { 
     new: 'Commande reçue', 
     preparing: 'En préparation', 
     ready: 'Prête !', 
+    out: 'En cours d’expédition / récupération',
     completed: 'Transaction terminée — Bon appétit ! 🎉' 
   };
   
@@ -227,48 +244,24 @@
   }
 }
 
-// Fonction pour enregistrer le choix de transport
-window.updateTransport = async (mode) => {
-  if (!currentOrderId) {
-    console.error("Aucun identifiant de commande trouvé.");
-    return;
-  }
-
-  const transportText = mode === 'yango' ? 'Yango en route' : 'Client vient en personne';
+window.updateTransport = (mode) => {
+  if (!currentOrder || !activeTrackingCode) return;
 
   try {
-    // Mettre à jour dans Firestore sans changer le statut de la commande
-    await updateDoc(doc(db, "orders", currentOrderId), { 
-      transport_mode: mode,
-      transport_label: transportText
-    });
+    const orders = JSON.parse(localStorage.getItem('smartjuice_orders') || '[]');
+    if (!Array.isArray(orders)) throw new Error('Les commandes enregistrées sont invalides.');
+
+    const orderIndex = orders.findIndex(order => order.tracking_code === activeTrackingCode);
+    if (orderIndex < 0) throw new Error('Commande introuvable dans le stockage local.');
+
+    const transportText = mode === 'yango' ? 'Yango en route' : 'Client vient en personne';
+    orders[orderIndex] = { ...orders[orderIndex], transport_mode: mode, transport_label: transportText };
+    localStorage.setItem('smartjuice_orders', JSON.stringify(orders));
+    startTracking(activeTrackingCode);
   } catch (error) {
-    console.error("Erreur lors de l'enregistrement du transport :", error);
-  }
-};
-
-    // TRANSMISSION DE L'INFO A FIREBASE / ADMIN PANEL
-   window.updateTransport = async (mode) => {
-  if (!currentOrderId) return;
-
-  const transportText = mode === 'yango' ? 'Yango en route' : 'Client vient en personne';
-
-  try {
-    // On enregistre le mode de transport SANS changer le statut de la commande !
-    await updateDoc(doc(db, "orders", currentOrderId), { 
-      transport_mode: mode,
-      transport_label: transportText
-    });
-
-    // Mettre à jour l'affichage sur la page du client
-    $('readyActions').style.display = 'none';
+    console.error('Erreur de mise à jour du choix de transport local :', error);
     $('transportChoiceNotice').style.display = 'block';
-    $('transportChoiceNotice').textContent = mode === 'yango' 
-      ? '🚗 Information transmise : Vous avez indiqué qu’un Yango arrive !' 
-      : '🚶 Information transmise : Vous avez indiqué venir chercher la commande vous-même !';
-
-  } catch (error) {
-    console.error("Erreur de mise à jour du transport :", error);
+    $('transportChoiceNotice').textContent = 'Impossible d’enregistrer ton choix dans ce navigateur.';
   }
 };
 

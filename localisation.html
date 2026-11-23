@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#FF7A00" />
+  <title>Nous trouver — SMARTJUICE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    try {
+      if (localStorage.getItem('smartjuice_theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch (error) {
+      console.error('Impossible de lire la préférence de thème :', error);
+    }
+  </script>
+  <script src="site-ui.js?v=1" defer></script>
+</head>
+<body class="location-page">
+  <header class="topbar">
+    <a class="logo" href="index.html">
+      <img src="Logo smart.jpg" alt="Logo Smart Juice" class="logo-img">
+      <span class="logo-text"><strong>SMART</strong><span>JUICE</span></span>
+    </a>
+    <a href="index.html" class="track-btn">← Retour au menu</a>
+  </header>
+
+  <main class="location-main">
+    <section class="location-card">
+      <div class="location-heading">
+        <span class="location-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+            <circle cx="12" cy="10" r="2.5"></circle>
+          </svg>
+        </span>
+        <div>
+          <p class="location-eyebrow">SMARTJUICE</p>
+          <h1>Comment nous trouver ?</h1>
+          <p class="location-description">Retrouve-nous à Abidjan grâce à la carte, puis lance ton itinéraire.</p>
+        </div>
+      </div>
+
+      <div class="location-map">
+        <iframe
+          title="Carte pour trouver Smart Juice à Abidjan"
+          src="https://maps.google.com/maps?q=5.368688%2C-3.9807393&amp;z=16&amp;output=embed"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+      <a
+        class="location-directions"
+        href="https://www.google.com/maps/dir/?api=1&amp;destination=5.368688%2C-3.9807393"
+        target="_blank"
+        rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 3 3 12l9 9 9-9-9-9Z"></path>
+          <path d="M8 12h8m-3-3 3 3-3 3"></path>
+        </svg>
+        <span>Ouvrir l’itinéraire dans Google Maps</span>
+      </a>
+      <a class="location-back" href="index.html">← Retour au menu</a>
+    </section>
+  </main>
+</body>
+</html>
