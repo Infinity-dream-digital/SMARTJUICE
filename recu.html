@@ -20,7 +20,7 @@
 </head>
 <body class="recu-page">
   <div class="recu-card">
-    <div class="recu-check">✓</div>
+    <div class="recu-check">OK</div>
     <h1>Commande confirmée !</h1>
     <p class="recu-sub">Note bien ton code de suivi, tu en auras besoin.</p>
     <div class="recu-code-box">
@@ -28,7 +28,7 @@
       <p class="recu-code" id="recuCode">----</p>
     </div>
     <div class="recu-actions">
-      <button class="code-btn copy-btn" onclick="copyCode()">📋 Copier le code</button>
+      <button class="code-btn copy-btn" onclick="copyCode()">Copier le code</button>
       <a class="code-btn" id="trackLink" href="#">Suivre ma commande →</a>
     </div>
     <a href="index.html" class="code-back" style="text-align:center;display:block;margin-top:24px">← Retour au menu</a>
@@ -44,7 +44,7 @@
       navigator.clipboard.writeText(code).then(() => {
         const btn = document.querySelector('.copy-btn');
         const original = btn.textContent;
-        btn.textContent = '✅ Code copié !';
+        btn.textContent = 'Code copié !';
         setTimeout(() => { btn.textContent = original; }, 2000);
       }).catch(() => {
         const input = document.createElement('input');
@@ -54,8 +54,8 @@
         document.execCommand('copy');
         document.body.removeChild(input);
         const btn = document.querySelector('.copy-btn');
-        btn.textContent = '✅ Code copié !';
-        setTimeout(() => { btn.textContent = '📋 Copier le code'; }, 2000);
+        btn.textContent = 'Code copié !';
+        setTimeout(() => { btn.textContent = 'Copier le code'; }, 2000);
       });
     };
   </script>

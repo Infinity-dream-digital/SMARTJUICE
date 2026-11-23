@@ -144,8 +144,8 @@ function showToast(msg) {
   setTimeout(() => toast.classList.remove('show'), 2000);
 }
 
-// --- 4. ENREGISTREMENT LOCAL DE LA COMMANDE ---
-window.placeOrder = (e) => {
+// --- 4. ENREGISTREMENT DE LA COMMANDE ---
+window.placeOrder = async (e) => {
   e.preventDefault();
 
   if (cart.length === 0) {
@@ -156,36 +156,121 @@ window.placeOrder = (e) => {
   const clientName = $('clientName').value.trim();
   const clientPhone = $('clientPhone').value.trim();
   const orderBtn = $('orderBtn');
+  const receiptFile = $('receiptFile')?.files?.[0];
 
   if (!clientName || !clientPhone) return;
+  if (!/^[0-9]{10}$/.test(clientPhone)) {
+    $('clientPhone').setCustomValidity('Saisis les 10 chiffres de ton numéro ivoirien, sans espaces.');
+    $('clientPhone').reportValidity();
+    return;
+  }
+  if (!receiptFile) {
+    $('receiptUploadStatus').classList.add('is-error');
+    $('receiptUploadStatus').textContent = 'Ajoute une capture de ton reçu avant de valider la commande.';
+    $('receiptDropzone').focus();
+    return;
+  }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(receiptFile.type)) {
+    $('receiptUploadStatus').classList.add('is-error');
+    $('receiptUploadStatus').textContent = 'Choisis une image PNG, JPG ou WebP.';
+    return;
+  }
+  if (receiptFile.size > 8 * 1024 * 1024) {
+    $('receiptUploadStatus').classList.add('is-error');
+    $('receiptUploadStatus').textContent = 'L’image dépasse la limite de 8 Mo.';
+    return;
+  }
 
+  if (orderBtn) {
+    orderBtn.disabled = true;
+    orderBtn.textContent = 'ENVOI...';
+  }
+
+  let supabase;
+  let createdOrder = null;
+  let uploadedReceiptPath = null;
+  let trackingCode = null;
   try {
-    const storedOrders = JSON.parse(localStorage.getItem('smartjuice_orders') || '[]');
-    if (!Array.isArray(storedOrders)) throw new Error('Les commandes enregistrées sont invalides.');
-    let trackingCode;
-    do {
-      trackingCode = 'SJ-' + (Date.now().toString().slice(-3) + Math.floor(Math.random() * 10));
-    } while (storedOrders.some(order => order.tracking_code === trackingCode));
+    supabase = await window.getSmartJuiceSupabase();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    let user = sessionData.session?.user;
+    if (!user) {
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error) throw error;
+      user = data.user;
+    }
+    if (!user) throw new Error('Impossible de créer une session client.');
+    if (!crypto.randomUUID) {
+      throw new Error('Ton navigateur ne permet pas de sécuriser l’envoi du reçu. Essaie avec un navigateur récent.');
+    }
 
-    const totalPrice = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
-    const newOrder = {
-      id: trackingCode,
+    const trackingBytes = crypto.getRandomValues(new Uint8Array(6));
+    trackingCode = `SJ-${Array.from(trackingBytes, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+    const { data: order, error: orderError } = await supabase.from('orders').insert({
       tracking_code: trackingCode,
+      owner_uid: user.id,
       client_name: clientName,
-      client_whatsapp: clientPhone,
-      items: cart.map(item => ({ ...item })),
-      total: totalPrice,
-      status: 'new',
-      created_at: new Date().toISOString()
-    };
+      client_whatsapp: `225${clientPhone}`,
+      items: cart.map(({ id, name, price, qty }) => ({ id, name, price, qty }))
+    }).select('id').single();
+    if (orderError) throw orderError;
+    if (!order) throw new Error('Supabase n’a pas confirmé la création de la commande.');
+    createdOrder = order;
 
-    storedOrders.unshift(newOrder);
-    localStorage.setItem('smartjuice_orders', JSON.stringify(storedOrders));
-    sessionStorage.setItem('last_order_code', trackingCode);
+    uploadedReceiptPath = `${user.id}/${order.id}/${crypto.randomUUID()}`;
+    const { error: uploadError } = await supabase.storage
+      .from('smartjuice-receipts')
+      .upload(uploadedReceiptPath, receiptFile, { contentType: receiptFile.type, upsert: false });
+    if (uploadError) throw uploadError;
+
+    const { data: savedOrder, error: saveError } = await supabase.from('orders')
+      .update({ receipt_path: uploadedReceiptPath })
+      .eq('id', order.id)
+      .neq('status', 'completed')
+      .select('id')
+      .maybeSingle();
+    if (saveError) throw saveError;
+    if (!savedOrder) throw new Error('La capture n’a pas pu être associée à la commande.');
+
     window.location.href = `suivre.html?code=${trackingCode}`;
   } catch (error) {
-    console.error('Erreur lors de l’enregistrement local de la commande :', error);
-    alert('Impossible d’enregistrer la commande dans ce navigateur. Vérifie que le stockage local est activé.');
+    console.error('Erreur lors de l’enregistrement Supabase de la commande :', error);
+    let message = error.message || 'Impossible d’envoyer ta commande. Vérifie ta connexion et réessaie.';
+    if (createdOrder) {
+      let receiptCleanupFailed = false;
+      let rollbackFailed = false;
+      try {
+        if (uploadedReceiptPath) {
+          const { error: cleanupError } = await supabase.storage
+            .from('smartjuice-receipts')
+            .remove([uploadedReceiptPath]);
+          if (cleanupError) throw cleanupError;
+        }
+      } catch (cleanupError) {
+        receiptCleanupFailed = true;
+        console.error('Impossible de supprimer la capture non associée :', cleanupError);
+      }
+      try {
+        const { data: deletedOrder, error: rollbackError } = await supabase.from('orders')
+          .delete()
+          .eq('id', createdOrder.id)
+          .eq('status', 'new')
+          .select('id')
+          .maybeSingle();
+        if (rollbackError) throw rollbackError;
+        if (!deletedOrder) throw new Error('La commande a déjà été prise en charge.');
+      } catch (cleanupError) {
+        rollbackFailed = true;
+        console.error('Impossible d’annuler la commande créée sans reçu :', cleanupError);
+      }
+      if (rollbackFailed) {
+        message += ` La commande ${trackingCode} est peut-être déjà enregistrée. Contacte le restaurant si elle apparaît dans ton suivi.`;
+      } else if (receiptCleanupFailed) {
+        message += ' Un fichier temporaire n’a pas pu être supprimé.';
+      }
+    }
+    alert(message);
     if (orderBtn) {
       orderBtn.disabled = false;
       orderBtn.textContent = 'COMMANDER →';
@@ -196,6 +281,58 @@ window.placeOrder = (e) => {
 // --- 5. INITIALISATION DES ÉVÉNEMENTS ---
 document.addEventListener('DOMContentLoaded', () => {
   renderMenu();
+  $('clientPhone')?.addEventListener('input', (event) => event.target.setCustomValidity(''));
+  const receiptFile = $('receiptFile');
+  const receiptDropzone = $('receiptDropzone');
+  if (receiptFile && receiptDropzone) {
+    const showReceiptSelection = () => {
+      const file = receiptFile.files?.[0];
+      if (!file) return;
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+        $('receiptUploadStatus').classList.add('is-error');
+        $('receiptUploadStatus').textContent = 'Choisis une image PNG, JPG ou WebP.';
+        receiptFile.value = '';
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        $('receiptUploadStatus').classList.add('is-error');
+        $('receiptUploadStatus').textContent = 'L’image dépasse la limite de 8 Mo.';
+        receiptFile.value = '';
+        return;
+      }
+      $('receiptUploadStatus').classList.remove('is-error');
+      $('receiptDropzoneText').textContent = file.name;
+      $('receiptUploadStatus').textContent = 'Capture ajoutée. Tu peux valider la commande.';
+    };
+
+    receiptFile.addEventListener('change', showReceiptSelection);
+    receiptDropzone.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        receiptFile.click();
+      }
+    });
+    ['dragenter', 'dragover'].forEach((eventName) => {
+      receiptDropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        receiptDropzone.classList.add('is-dragging');
+      });
+    });
+    ['dragleave', 'drop'].forEach((eventName) => {
+      receiptDropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        receiptDropzone.classList.remove('is-dragging');
+      });
+    });
+    receiptDropzone.addEventListener('drop', (event) => {
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      receiptFile.files = transfer.files;
+      receiptFile.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
 
   // Gestion des filtres par catégorie
   const catTabs = $('catTabs');

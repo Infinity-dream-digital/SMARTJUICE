@@ -1,5 +1,5 @@
-const CACHE_NAME = 'smartjuice-v7';
-const ASSETS = ['index.html', 'suivre.html', 'recu.html', 'admin.html', 'localisation.html', 'app.js', 'site-ui.js', 'style.css', 'manifest.json', 'Logo_smart-removebg-preview.png'];
+const CACHE_NAME = 'smartjuice-v14';
+const ASSETS = ['index.html', 'suivre.html', 'recu.html', 'admin.html', 'localisation.html', 'app.js', 'supabase-config.js', 'supabase-client.js', 'site-ui.js', 'style.css', 'manifest.json', 'Logo_smart-removebg-preview.png', 'Logo smart.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));

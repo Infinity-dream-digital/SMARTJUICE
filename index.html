@@ -25,10 +25,6 @@
 </head>
 <body class="is-loading">
   <div class="preloader" id="preloader" role="status" aria-label="Chargement de SmartJuice">
-    <video class="preloader-video" autoplay loop muted playsinline aria-hidden="true">
-      <source src="From Klickpin.com- Unique vision board ideas that bring together comfort beauty and useful ideas you will actually try for people who want stylish.mp4" type="video/mp4">
-    </video>
-    <div class="preloader-overlay"></div>
     <div class="preloader-content">
       <img src="Logo_smart-removebg-preview.png" alt="Logo SmartJuice" class="preloader-logo">
       <p class="preloader-name">SMARTJUICE</p>
@@ -102,12 +98,12 @@
   <h2 class="menu-title">Notre menu <span>20 plats à découvrir</span></h2>
   <div class="cat-tabs" id="catTabs">
   <button class="cat-tab active" data-cat="all">Tous</button>
-  <button class="cat-tab" data-cat="tacos">🌮 Tacos</button>
-  <button class="cat-tab" data-cat="burger">🍔 Burger</button>
-  <button class="cat-tab" data-cat="chawarma">🌯 Chawarma</button>
-  <button class="cat-tab" data-cat="pates">🍝 Pâtes</button>
-  <button class="cat-tab" data-cat="supplements">➕ Suppléments</button>
-  <button class="cat-tab" data-cat="speciaux">⭐ Menus Spéciaux</button>
+  <button class="cat-tab" data-cat="tacos">Tacos</button>
+  <button class="cat-tab" data-cat="burger">Burgers</button>
+  <button class="cat-tab" data-cat="chawarma">Chawarma</button>
+  <button class="cat-tab" data-cat="pates">Pâtes</button>
+  <button class="cat-tab" data-cat="supplements">Suppléments</button>
+  <button class="cat-tab" data-cat="speciaux">Menus spéciaux</button>
 </div>
 
     <div class="menu-grid" id="menuGrid">
@@ -130,12 +126,23 @@
       <form class="checkout-form" onsubmit="placeOrder(event)">
         <div class="form-group">
           <label for="clientName">Ton nom *</label>
-          <input type="text" id="clientName" required placeholder="Ex: Kevin" />
+          <input type="text" id="clientName" required maxlength="80" placeholder="Ex: Kevin" />
         </div>
         <div class="form-group">
           <label for="clientPhone">Ton WhatsApp *</label>
-          <input type="tel" id="clientPhone" required placeholder="07 00 00 00 00" />
+          <input type="tel" id="clientPhone" required minlength="10" maxlength="10" pattern="[0-9]{10}" inputmode="numeric" autocomplete="tel-national" placeholder="0700000000" aria-describedby="clientPhoneHint" />
+          <small id="clientPhoneHint" class="form-hint">Saisis les 10 chiffres de ton numéro ivoirien. L’indicatif 225 sera ajouté.</small>
         </div>
+        <section class="receipt-upload checkout-receipt" aria-labelledby="receiptUploadTitle">
+          <h2 id="receiptUploadTitle">Reçu d’achat *</h2>
+          <p>Dépose une capture d’écran de ton reçu pour valider la commande. PNG, JPG ou WebP, 8 Mo maximum.</p>
+          <label class="receipt-dropzone" id="receiptDropzone" for="receiptFile" tabindex="0" role="button" aria-required="true" aria-controls="receiptFile" aria-describedby="receiptUploadStatus">
+            <span class="receipt-dropzone-icon" aria-hidden="true">+</span>
+            <span id="receiptDropzoneText">Glisse ta capture ici ou appuie pour la choisir</span>
+          </label>
+          <input class="receipt-file-input" id="receiptFile" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true" />
+          <p class="receipt-upload-status" id="receiptUploadStatus" role="status" aria-live="polite"></p>
+        </section>
         <div class="checkout-total">
           <span>Total à payer</span>
           <strong id="checkoutTotal">0 F</strong>
@@ -153,25 +160,42 @@
     <span>Localisation</span>
   </a>
 
+  <section class="contact-payment" aria-labelledby="contactPaymentTitle">
+    <div class="contact-payment-inner">
+      <h2 id="contactPaymentTitle">Une question ou un paiement ?</h2>
+      <div class="contact-payment-cards">
+        <article class="contact-payment-card">
+          <h3>Questions sur ta commande</h3>
+          <p>Appelle-nous ou écris-nous sur WhatsApp.</p>
+          <a class="contact-payment-link" href="tel:+2250778612161">+225 077 861 2161</a>
+          <a class="contact-whatsapp-link" href="https://wa.me/2250778612161" target="_blank" rel="noopener noreferrer">Contacter sur WhatsApp</a>
+        </article>
+        <article class="contact-payment-card">
+          <h3>Numéro pour payer</h3>
+          <p>Envoie le paiement sur ce numéro, puis joins la capture du reçu dans le panier.</p>
+          <a class="contact-payment-link" href="tel:+2250778612161">+225 077 861 2161</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <footer class="footer">
     <div class="footer-inner">
-      <div class="footer-brand">
-        <span class="logo-icon">🥤</span>
+      <div class="footer-brand" ondblclick="window.location.href='admin.html'" style="cursor:pointer" aria-label="SMARTJUICE — double-clique pour ouvrir l’administration">
+        <img src="Logo smart.jpg" alt="Logo Smart Juice" class="logo-img">
         <span class="logo-text"><strong>SMART</strong><span>JUICE</span></span>
       </div>
       <p class="footer-desc">Jus frais, tacos, chawarma. Commande en ligne et retrouve ton suivi.</p>
+      <div class="footer-designer">
+        <span>Contacter le concepteur du site</span>
+        <a class="designer-link" href="https://infinity-dream-digital.github.io/Mon-portfolio/" target="_blank" rel="noopener noreferrer">Voir</a>
+      </div>
       <div class="footer-actions">
         <button class="site-tool-btn" id="themeToggle" type="button" aria-pressed="false">
-          <span class="site-tool-icon" aria-hidden="true">🌙</span>
+          <span class="site-tool-icon" aria-hidden="true"></span>
           <span class="site-tool-label">Mode sombre</span>
         </button>
-        <button class="site-tool-btn install-app-btn" id="installAppBtn" type="button">
-          <span class="site-tool-icon" aria-hidden="true">📲</span>
-          <span>Installer l’app</span>
-        </button>
       </div>
-      <p class="install-app-status" id="installAppStatus" role="status" aria-live="polite"></p>
-      <p class="footer-company" id="footerCompany" ondblclick="window.location.href='admin.html'">Digital Dream</p>
       <p class="footer-copy">© 2026 SmartJuice · Tous droits réservés</p>
     </div>
   </footer>
@@ -269,6 +293,8 @@
       observer.observe(section);
     })();
   </script>
-  <script src="app.js?v=4"></script>
+  <script src="supabase-config.js?v=1"></script>
+  <script src="supabase-client.js?v=1"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

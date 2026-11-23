@@ -22,12 +22,13 @@
   <!-- LOGIN -->
   <div class="admin-login" id="loginView">
     <div class="admin-login-card">
-      <a class="logo" href="index.html"><span class="logo-icon">🥤</span><span class="logo-text"><strong>SMART</strong><span>JUICE</span></span></a>
+      <a class="logo" href="index.html"><img src="Logo smart.jpg" alt="Logo Smart Juice" class="logo-img"><span class="logo-text"><strong>SMART</strong><span>JUICE</span></span></a>
       <h1>Panel SMART JUICE</h1>
-      <p>Entre le PIN pour gérer les commandes.</p>
+      <p>Connecte-toi avec le compte administrateur Supabase.</p>
       <form onsubmit="login(event)">
-        <div class="form-group"><input type="password" id="adminPin" maxlength="4" placeholder="PIN" required autocomplete="off" autofocus /></div>
-        <div class="code-error" id="loginError"></div>
+        <div class="form-group"><input type="email" id="adminEmail" placeholder="Adresse e-mail" required autocomplete="username" autofocus /></div>
+        <div class="form-group"><input type="password" id="adminPassword" placeholder="Mot de passe" required autocomplete="current-password" /></div>
+        <div class="code-error" id="loginError" role="alert"></div>
         <button type="submit" class="code-btn">ENTRER →</button>
       </form>
       <a href="index.html" class="code-back">← Retour au site</a>
@@ -37,12 +38,12 @@
   <!-- DASHBOARD -->
   <div id="dashboardView" style="display:none">
     <header class="dash-header">
-      <a class="logo" href="index.html"><span class="logo-icon">🥤</span><span class="logo-text"><strong>SMART</strong><span>JUICE</span></span></a>
+      <a class="logo" href="index.html"><img src="Logo smart.jpg" alt="Logo Smart Juice" class="logo-img"><span class="logo-text"><strong>SMART</strong><span>JUICE</span></span></a>
       <button class="dash-logout" onclick="logout()">Déconnexion</button>
     </header>
     <main class="dash-main">
-      <h1 class="dash-title">Commandes de ce navigateur</h1>
-      <p class="dash-empty" style="margin-bottom:20px;">Les commandes sont enregistrées dans le stockage local de ce navigateur et ne sont visibles que sur cet appareil.</p>
+      <h1 class="dash-title">Commandes en direct</h1>
+      <div class="code-error" id="dashboardError" role="alert"></div>
       <div class="dash-columns">
         <section class="dash-col new"><div class="dash-col-head"><h3>Nouvelles</h3><span class="dash-col-count" id="newCount">0</span></div><div id="newOrders"><div class="dash-loading">Chargement...</div></div></section>
         <section class="dash-col prep"><div class="dash-col-head"><h3>En préparation</h3><span class="dash-col-count" id="prepCount">0</span></div><div id="prepOrders"></div></section>
@@ -51,60 +52,135 @@
     </main>
   </div>
 
+  <div class="receipt-modal" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle" aria-hidden="true">
+    <div class="receipt-modal-panel">
+      <div class="receipt-modal-header">
+        <h2 id="receiptModalTitle">Reçu d’achat</h2>
+        <button class="receipt-modal-close" type="button" onclick="closeReceipt()" aria-label="Fermer">×</button>
+      </div>
+      <p class="receipt-modal-error" id="receiptModalError" role="alert"></p>
+      <img class="receipt-modal-image" id="receiptModalImage" alt="Capture du reçu d’achat du client" />
+    </div>
+  </div>
+
+  <script src="supabase-config.js?v=1"></script>
+  <script src="supabase-client.js?v=1"></script>
   <script>
-  const ADMIN_PIN = '2026';
+  let supabase;
   let orders = [];
   let audioContext = null;
+  let ordersChannel = null;
+  let loadingOrders = false;
+  let reloadOrdersPending = false;
+  let openReceiptOrderId = null;
+  let openReceiptPath = null;
 
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => n.toLocaleString('fr-FR') + ' F';
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
 
-  // --- GESTION CONNEXION / DÉCONNEXION ---
-  window.login = (event) => {
+  window.login = async (event) => {
     event.preventDefault();
-    if ($('adminPin').value === ADMIN_PIN) {
-      sessionStorage.setItem('smartjuice_admin', 'true');
-      showDashboard();
-    } else {
-      $('loginError').textContent = 'PIN incorrect.';
-      $('adminPin').value = '';
+    $('loginError').textContent = '';
+    try {
+      supabase = await window.getSmartJuiceSupabase();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: $('adminEmail').value.trim(),
+        password: $('adminPassword').value
+      });
+      if (error) throw error;
+      await openAdminDashboard(data.user);
+    } catch (error) {
+      console.error('Échec de connexion au tableau Supabase :', error);
+      $('loginError').textContent = 'Connexion refusée. Vérifie ton e-mail, ton mot de passe et la configuration Supabase.';
     }
   };
 
-  window.logout = () => {
-    sessionStorage.removeItem('smartjuice_admin');
-    window.location.reload();
+  window.logout = async () => {
+    try {
+      if (ordersChannel) await supabase.removeChannel(ordersChannel);
+      ordersChannel = null;
+      await supabase.auth.signOut();
+      $('dashboardView').style.display = 'none';
+      $('loginView').style.display = 'flex';
+    } catch (error) {
+      console.error('Échec de la déconnexion Supabase :', error);
+      $('dashboardError').textContent = 'Impossible de te déconnecter. Réessaie.';
+    }
   };
 
-  function showDashboard() {
+  async function openAdminDashboard(user) {
+    if (!user || user.is_anonymous) return;
+    const { data: isAdmin, error } = await supabase.rpc('is_smartjuice_admin');
+    if (error) throw error;
+    if (isAdmin !== true) {
+      await supabase.auth.signOut();
+      $('loginError').textContent = 'Ce compte n’est pas autorisé dans la liste des administrateurs Supabase.';
+      return;
+    }
     $('loginView').style.display = 'none';
     $('dashboardView').style.display = 'block';
     listenOrders();
   }
 
-  if (sessionStorage.getItem('smartjuice_admin') === 'true') showDashboard();
+  (async () => {
+    try {
+      supabase = await window.getSmartJuiceSupabase();
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (data.session?.user && !data.session.user.is_anonymous) {
+        await openAdminDashboard(data.session.user);
+      }
+    } catch (error) {
+      console.error('Impossible de restaurer la session admin Supabase :', error);
+      $('loginError').textContent = error.message || 'Impossible de joindre Supabase.';
+    }
+  })();
 
-  // --- 1. GESTION LOCALE DES COMMANDES ---
   function listenOrders() {
-    const loadOrders = () => {
+    const loadOrders = async () => {
+      if (loadingOrders) {
+        reloadOrdersPending = true;
+        return;
+      }
+      loadingOrders = true;
       try {
-        const savedOrders = JSON.parse(localStorage.getItem('smartjuice_orders') || '[]');
-        if (!Array.isArray(savedOrders)) throw new Error('Les commandes enregistrées sont invalides.');
-        orders = savedOrders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        const { data, error } = await supabase.from('orders')
+          .select('id, tracking_code, client_name, client_whatsapp, items, total, status, transport_mode, transport_label, receipt_path, created_at')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        $('dashboardError').textContent = '';
+        orders = data || [];
+        if (openReceiptOrderId) {
+          const openOrder = orders.find(order => order.id === openReceiptOrderId);
+          if (!openOrder || openOrder.status === 'completed' || openOrder.receipt_path !== openReceiptPath) window.closeReceipt();
+        }
         renderOrders();
       } catch (error) {
-        console.error('Erreur de lecture des commandes locales :', error);
-        $('newOrders').innerHTML = '<div class="dash-empty">Impossible de lire les commandes de ce navigateur.</div>';
+        console.error('Erreur de lecture des commandes Supabase :', error);
+        $('dashboardError').textContent = 'Impossible de charger les commandes. Vérifie les droits admin et la configuration Realtime.';
+      } finally {
+        loadingOrders = false;
+        if (reloadOrdersPending) {
+          reloadOrdersPending = false;
+          void loadOrders();
+        }
       }
     };
 
-    loadOrders();
-    window.addEventListener('storage', (event) => {
-      if (event.key !== 'smartjuice_orders') return;
-      const previousOrderIds = new Set(orders.map(order => order.id || order.tracking_code));
-      loadOrders();
-      if (orders.some(order => !previousOrderIds.has(order.id || order.tracking_code))) playAlert();
-    });
+    void loadOrders();
+    ordersChannel = supabase.channel('smartjuice-admin-orders')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
+        if (payload.eventType === 'INSERT') playAlert();
+        void loadOrders();
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          $('dashboardError').textContent = 'La connexion en direct a échoué. Actualise la page ou vérifie Realtime dans Supabase.';
+        }
+      });
   }
 
   function renderOrders() {
@@ -124,46 +200,105 @@
   }
 
   function orderCard(order) {
-  const items = Array.isArray(order.items) ? order.items : JSON.parse(order.items || '[]');
+  const items = Array.isArray(order.items) ? order.items : [];
   const time = order.created_at ? new Date(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
   
   let buttons = '';
-  if (order.status === 'new') buttons = `<button class="action-btn prep" onclick="updateStatus('${order.id}','preparing')">ACCEPTER ET PRÉPARER</button>`;
-  if (order.status === 'preparing') buttons = `<button class="action-btn ready" onclick="updateStatus('${order.id}','ready')">C'EST PRÊT</button>`;
-  if (order.status === 'ready') buttons = `<button class="action-btn out" onclick="updateStatus('${order.id}','out')">REMIS AU LIVREUR / CLIENT</button>`;
-  if (order.status === 'out') buttons = `<button class="action-btn done" onclick="updateStatus('${order.id}','completed')">TERMINÉE</button>`;
+  const safeId = escapeHtml(order.id);
+  if (order.status === 'new') buttons = `<button class="action-btn prep" onclick="updateStatus('${safeId}','preparing')">ACCEPTER ET PRÉPARER</button>`;
+  if (order.status === 'preparing') buttons = `<button class="action-btn ready" onclick="updateStatus('${safeId}','ready')">C'EST PRÊT</button>`;
+  if (order.status === 'out') buttons = `<button class="action-btn done" onclick="updateStatus('${safeId}','completed')">TERMINÉE</button>`;
 
-  // Récupérer le libellé du transport s'il existe
   const transportInfo = order.transport_label || (order.transport_mode === 'yango' ? 'Yango en route' : order.transport_mode === 'self' ? 'Client vient en personne' : null);
+  const readyNotice = order.status === 'ready' ? '<div class="dash-empty">En attente du choix de récupération du client</div>' : '';
+  const receiptButton = order.receipt_path && order.status !== 'completed'
+    ? `<button class="receipt-view-btn" type="button" onclick="viewReceipt('${safeId}')">Voir le reçu</button>`
+    : '';
+  const safePhone = String(order.client_whatsapp || '').replace(/[^\d+]/g, '');
 
   return `<article class="order-card">
-    <div class="order-card-head"><span class="order-code">${order.tracking_code || ''}</span><span class="order-time">${time}</span></div>
-    <div class="order-name">${order.client_name || ''}</div>
-    <a class="order-phone" href="tel:${order.client_whatsapp}">📞 ${order.client_whatsapp || ''}</a>
+    <div class="order-card-head"><span class="order-code">${escapeHtml(order.tracking_code)}</span><span class="order-time">${escapeHtml(time)}</span></div>
+    <div class="order-name">${escapeHtml(order.client_name)}</div>
+    <a class="order-phone" href="tel:${safePhone}">${escapeHtml(order.client_whatsapp)}</a>
     
-    <!-- Badge d'information de livraison -->
-    ${transportInfo ? `<div style="background:#fff3cd; color:#856404; padding:6px 10px; border-radius:6px; font-weight:bold; font-size:12px; margin:8px 0; border:1px solid #ffeeba;">🛵 ${transportInfo}</div>` : ''}
+    ${transportInfo ? `<div style="background:#fff3cd; color:#856404; padding:6px 10px; border-radius:6px; font-weight:bold; font-size:12px; margin:8px 0; border:1px solid #ffeeba;">${escapeHtml(transportInfo)}</div>` : ''}
+    ${readyNotice}
 
-    <div class="order-items">${items.map((i) => `${i.qty}× ${i.name}`).join('<br>')}</div>
-    <div class="order-total">${fmt(order.total || 0)}</div>
+    <div class="order-items">${items.map((i) => `${escapeHtml(i.qty)}× ${escapeHtml(i.name)}`).join('<br>')}</div>
+    <div class="order-total">${fmt(Number(order.total) || 0)}</div>
+    ${receiptButton}
     <div class="order-actions">${buttons}</div>
   </article>`;
 }
   
 
-  window.updateStatus = (id, status) => {
+  window.viewReceipt = async (id) => {
+    const order = orders.find(item => item.id === id);
+    if (!order?.receipt_path || order.status === 'completed') return;
+
+    const modal = $('receiptModal');
+    const image = $('receiptModalImage');
+    const errorMessage = $('receiptModalError');
+    image.removeAttribute('src');
+    image.style.display = 'none';
+    errorMessage.textContent = '';
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    openReceiptOrderId = id;
+    openReceiptPath = order.receipt_path;
+
+    try {
+      const { data, error } = await supabase.storage
+        .from('smartjuice-receipts')
+        .createSignedUrl(order.receipt_path, 60);
+      if (error) throw error;
+
+      const latestOrder = orders.find(item => item.id === id);
+      if (!latestOrder || latestOrder.status === 'completed' || latestOrder.receipt_path !== order.receipt_path) {
+        window.closeReceipt();
+        return;
+      }
+
+      image.src = data.signedUrl;
+      image.style.display = 'block';
+    } catch (error) {
+      console.error('Erreur d’ouverture du reçu Supabase :', error);
+      errorMessage.textContent = 'Impossible d’ouvrir ce reçu. La commande a peut-être été terminée ou le stockage est mal configuré.';
+    }
+  };
+
+  window.closeReceipt = () => {
+    const modal = $('receiptModal');
+    $('receiptModalImage').removeAttribute('src');
+    $('receiptModalImage').style.display = 'none';
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    openReceiptOrderId = null;
+    openReceiptPath = null;
+  };
+
+  $('receiptModal').addEventListener('click', (event) => {
+    if (event.target === $('receiptModal')) window.closeReceipt();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') window.closeReceipt();
+  });
+
+  window.updateStatus = async (id, status) => {
     const order = orders.find(item => item.id === id || item.tracking_code === id);
     if (!order) {
-      console.error('Commande introuvable dans le stockage local :', id);
+      console.error('Commande introuvable dans la liste Supabase :', id);
+      $('dashboardError').textContent = 'Cette commande est introuvable. Actualise le tableau.';
       return;
     }
 
-    order.status = status;
     try {
-      localStorage.setItem('smartjuice_orders', JSON.stringify(orders));
-      renderOrders();
+      const { error } = await supabase.from('orders').update({ status }).eq('id', id);
+      if (error) throw error;
+      $('dashboardError').textContent = '';
     } catch (error) {
-      console.error('Erreur de mise à jour de la commande locale :', error);
+      console.error('Erreur de mise à jour de la commande Supabase :', error);
+      $('dashboardError').textContent = 'Impossible de mettre à jour le statut. Vérifie les droits admin et réessaie.';
     }
   };
 
@@ -180,7 +315,9 @@
         osc.start(audioContext.currentTime + delay); osc.stop(audioContext.currentTime + delay + .35);
       };
       playTone(0); playTone(.5); playTone(1);
-    } catch (e) {}
+    } catch (error) {
+      console.error('Impossible de jouer le son de nouvelle commande :', error);
+    }
   }
 
 </script>
