@@ -49,6 +49,12 @@
         <section class="dash-col prep"><div class="dash-col-head"><h3>En préparation</h3><span class="dash-col-count" id="prepCount">0</span></div><div id="prepOrders"></div></section>
         <section class="dash-col ready"><div class="dash-col-head"><h3>Prêtes</h3><span class="dash-col-count" id="readyCount">0</span></div><div id="readyOrders"></div></section>
       </div>
+
+      <section class="stock-panel">
+        <h2 class="stock-title">Disponibilité du menu</h2>
+        <p class="stock-hint">Clique sur un produit pour le marquer « manquant ». Les clients ne pourront plus le commander.</p>
+        <div class="stock-list" id="stockList"></div>
+      </section>
     </main>
   </div>
 
@@ -70,6 +76,7 @@
   let orders = [];
   let audioContext = null;
   let ordersChannel = null;
+  let availabilityChannel = null;
   let loadingOrders = false;
   let reloadOrdersPending = false;
   let openReceiptOrderId = null;
@@ -101,7 +108,9 @@
   window.logout = async () => {
     try {
       if (ordersChannel) await supabase.removeChannel(ordersChannel);
+      if (availabilityChannel) await supabase.removeChannel(availabilityChannel);
       ordersChannel = null;
+      availabilityChannel = null;
       await supabase.auth.signOut();
       $('dashboardView').style.display = 'none';
       $('loginView').style.display = 'flex';
@@ -123,6 +132,7 @@
     $('loginView').style.display = 'none';
     $('dashboardView').style.display = 'block';
     listenOrders();
+    loadAvailability();
   }
 
   (async () => {
@@ -193,44 +203,43 @@
     if ($('newCount')) $('newCount').textContent = groups.new.length;
     if ($('prepCount')) $('prepCount').textContent = groups.preparing.length;
     if ($('readyCount')) $('readyCount').textContent = groups.ready.length;
-    
+
     if ($('newOrders')) $('newOrders').innerHTML = groups.new.length ? groups.new.map(orderCard).join('') : '<div class="dash-empty">Aucune nouvelle commande</div>';
     if ($('prepOrders')) $('prepOrders').innerHTML = groups.preparing.length ? groups.preparing.map(orderCard).join('') : '<div class="dash-empty">Rien en préparation</div>';
     if ($('readyOrders')) $('readyOrders').innerHTML = groups.ready.length ? groups.ready.map(orderCard).join('') : '<div class="dash-empty">Aucune commande prête</div>';
   }
 
   function orderCard(order) {
-  const items = Array.isArray(order.items) ? order.items : [];
-  const time = order.created_at ? new Date(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-  
-  let buttons = '';
-  const safeId = escapeHtml(order.id);
-  if (order.status === 'new') buttons = `<button class="action-btn prep" onclick="updateStatus('${safeId}','preparing')">ACCEPTER ET PRÉPARER</button>`;
-  if (order.status === 'preparing') buttons = `<button class="action-btn ready" onclick="updateStatus('${safeId}','ready')">C'EST PRÊT</button>`;
-  if (order.status === 'out') buttons = `<button class="action-btn done" onclick="updateStatus('${safeId}','completed')">TERMINÉE</button>`;
+    const items = Array.isArray(order.items) ? order.items : [];
+    const time = order.created_at ? new Date(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
 
-  const transportInfo = order.transport_label || (order.transport_mode === 'yango' ? 'Yango en route' : order.transport_mode === 'self' ? 'Client vient en personne' : null);
-  const readyNotice = order.status === 'ready' ? '<div class="dash-empty">En attente du choix de récupération du client</div>' : '';
-  const receiptButton = order.receipt_path && order.status !== 'completed'
-    ? `<button class="receipt-view-btn" type="button" onclick="viewReceipt('${safeId}')">Voir le reçu</button>`
-    : '';
-  const safePhone = String(order.client_whatsapp || '').replace(/[^\d+]/g, '');
+    let buttons = '';
+    const safeId = escapeHtml(order.id);
+    if (order.status === 'new') buttons = `<button class="action-btn prep" onclick="updateStatus('${safeId}','preparing')">ACCEPTER ET PRÉPARER</button>`;
+    if (order.status === 'preparing') buttons = `<button class="action-btn ready" onclick="updateStatus('${safeId}','ready')">C'EST PRÊT</button>`;
+    if (order.status === 'out') buttons = `<button class="action-btn done" onclick="updateStatus('${safeId}','completed')">TERMINÉE</button>`;
 
-  return `<article class="order-card">
-    <div class="order-card-head"><span class="order-code">${escapeHtml(order.tracking_code)}</span><span class="order-time">${escapeHtml(time)}</span></div>
-    <div class="order-name">${escapeHtml(order.client_name)}</div>
-    <a class="order-phone" href="tel:${safePhone}">${escapeHtml(order.client_whatsapp)}</a>
-    
-    ${transportInfo ? `<div style="background:#fff3cd; color:#856404; padding:6px 10px; border-radius:6px; font-weight:bold; font-size:12px; margin:8px 0; border:1px solid #ffeeba;">${escapeHtml(transportInfo)}</div>` : ''}
-    ${readyNotice}
+    const transportInfo = order.transport_label || (order.transport_mode === 'yango' ? 'Yango en route' : order.transport_mode === 'self' ? 'Client vient en personne' : null);
+    const readyNotice = order.status === 'ready' ? '<div class="dash-empty">En attente du choix de récupération du client</div>' : '';
+    const receiptButton = order.receipt_path && order.status !== 'completed'
+      ? `<button class="receipt-view-btn" type="button" onclick="viewReceipt('${safeId}')">Voir le reçu</button>`
+      : '';
+    const safePhone = String(order.client_whatsapp || '').replace(/[^\d+]/g, '');
 
-    <div class="order-items">${items.map((i) => `${escapeHtml(i.qty)}× ${escapeHtml(i.name)}`).join('<br>')}</div>
-    <div class="order-total">${fmt(Number(order.total) || 0)}</div>
-    ${receiptButton}
-    <div class="order-actions">${buttons}</div>
-  </article>`;
-}
-  
+    return `<article class="order-card">
+      <div class="order-card-head"><span class="order-code">${escapeHtml(order.tracking_code)}</span><span class="order-time">${escapeHtml(time)}</span></div>
+      <div class="order-name">${escapeHtml(order.client_name)}</div>
+      <a class="order-phone" href="tel:${safePhone}">${escapeHtml(order.client_whatsapp)}</a>
+
+      ${transportInfo ? `<div style="background:#fff3cd; color:#856404; padding:6px 10px; border-radius:6px; font-weight:bold; font-size:12px; margin:8px 0; border:1px solid #ffeeba;">${escapeHtml(transportInfo)}</div>` : ''}
+      ${readyNotice}
+
+      <div class="order-items">${items.map((i) => `${escapeHtml(i.qty)}× ${escapeHtml(i.name)}`).join('<br>')}</div>
+      <div class="order-total">${fmt(Number(order.total) || 0)}</div>
+      ${receiptButton}
+      <div class="order-actions">${buttons}</div>
+    </article>`;
+  }
 
   window.viewReceipt = async (id) => {
     const order = orders.find(item => item.id === id);
@@ -299,6 +308,63 @@
     } catch (error) {
       console.error('Erreur de mise à jour de la commande Supabase :', error);
       $('dashboardError').textContent = 'Impossible de mettre à jour le statut. Vérifie les droits admin et réessaie.';
+    }
+  };
+
+  // --- DISPONIBILITÉ DU MENU ---
+  const STOCK_MENU = [
+    ['sj-tacos-poulet','Tacos poulet'],['sj-tacos-viande','Tacos viande'],['sj-tacos-mixte','Tacos mixte'],['sj-tacos-maxi','Tacos maxi'],
+    ['sj-burger-classique','Burger classique'],['sj-cheeseburger','Cheeseburger'],['sj-burger-poulet-croustillant','Burger poulet croustillant'],['sj-double-burger','Double burger'],
+    ['sj-chawarma-poulet','Chawarma poulet'],['sj-chawarma-viande','Chawarma viande'],['sj-chawarma-mixte','Chawarma mixte'],['sj-chawarma-maxi','Chawarma maxi'],
+    ['sj-pates-bolognaise','Pâtes bolognaise'],['sj-pates-carbonara','Pâtes carbonara'],['sj-pates-poulet-creme','Pâtes poulet à la crème'],
+    ['sj-frites','Portion de frites'],['sj-supplement-fromage','Supplément fromage'],
+    ['sj-menu-tacos','Menu tacos poulet + boisson'],['sj-menu-burger','Menu cheeseburger + frites'],['sj-menu-duo','Menu duo chawarma']
+  ];
+  let missingIds = new Set();
+
+  async function loadAvailability() {
+    try {
+      const { data, error } = await supabase.from('menu_availability').select('product_id').eq('available', false);
+      if (error) throw error;
+      missingIds = new Set((data || []).map(r => r.product_id));
+      renderAvailability();
+      if (!availabilityChannel) {
+        availabilityChannel = supabase.channel('smartjuice-admin-availability')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_availability' }, () => void loadAvailability())
+          .subscribe();
+      }
+    } catch (error) {
+      console.error('Erreur de lecture de la disponibilité :', error);
+      $('dashboardError').textContent = 'Impossible de charger la disponibilité du menu. Vérifie que le SQL a bien été exécuté.';
+      renderAvailability();
+    }
+  }
+
+  function renderAvailability() {
+    $('stockList').innerHTML = STOCK_MENU.map(([id, name]) => {
+      const missing = missingIds.has(id);
+      return `<button type="button" class="stock-item ${missing ? 'is-missing' : ''}" onclick="toggleAvailability('${id}')">
+        <span>${escapeHtml(name)}</span>
+        <span class="stock-state">${missing ? 'MANQUANT' : 'DISPO'}</span>
+      </button>`;
+    }).join('');
+  }
+
+  window.toggleAvailability = async (id) => {
+    const makeMissing = !missingIds.has(id);
+    try {
+      const { error } = await supabase.from('menu_availability').upsert({
+        product_id: id,
+        available: !makeMissing,
+        updated_at: new Date().toISOString()
+      });
+      if (error) throw error;
+      if (makeMissing) missingIds.add(id); else missingIds.delete(id);
+      $('dashboardError').textContent = '';
+      renderAvailability();
+    } catch (error) {
+      console.error('Erreur de mise à jour de la disponibilité :', error);
+      $('dashboardError').textContent = 'Impossible de modifier la disponibilité. Vérifie les droits admin.';
     }
   };
 

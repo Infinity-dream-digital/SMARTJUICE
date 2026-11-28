@@ -443,3 +443,19 @@ html[data-theme="dark"] .timeline-step:not(.done):not(.active) .timeline-content
 @media(max-width:768px){.dash-columns{grid-template-columns:1fr}}
 @media(max-width:600px){.track-ready-actions{padding:18px}.track-ready-actions>p{font-size:16px}.track-ready-buttons{flex-direction:column;align-items:stretch}.track-ready-buttons .ready-btn{width:100%;max-width:none}.contact-payment{padding:28px 14px}.contact-payment-cards{grid-template-columns:1fr}.contact-payment-card{padding:18px}.contact-payment-link{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.how-carousel,.how-slide,.how-arrow,.how-dot{transition:none}.track-ready-actions{animation:none}}
+
+/* ===== DISPONIBILITÉ DU MENU ===== */
+.menu-card{position:relative}
+.menu-card.is-unavailable{filter:grayscale(1);opacity:.55;pointer-events:none}
+.menu-card.is-unavailable:hover{transform:none;box-shadow:var(--shadow);border-color:transparent}
+.menu-badge-missing{position:absolute;top:10px;left:10px;z-index:2;padding:5px 12px;border-radius:50px;background:var(--red);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.add-btn:disabled{background:#9ca3af;cursor:not-allowed;transform:none;box-shadow:none}
+
+.stock-panel{margin-top:28px;background:var(--white);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.stock-title{font-size:18px;font-weight:800;margin-bottom:4px}
+.stock-hint{font-size:13px;color:var(--muted);margin-bottom:16px}
+.stock-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.stock-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:var(--radius-sm);background:var(--soft);font-family:'Poppins',sans-serif;font-size:13px;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;transition:var(--transition)}
+.stock-item .stock-state{flex-shrink:0;padding:3px 10px;border-radius:50px;font-size:11px;font-weight:800;background:var(--green);color:#fff}
+.stock-item.is-missing{border-color:var(--red);opacity:.75}
+.stock-item.is-missing .stock-state{background:var(--red)}

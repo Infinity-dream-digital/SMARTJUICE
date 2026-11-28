@@ -22,6 +22,7 @@ const menuItems = [
 ];
 let cart = [];
 let currentCategory = 'all';
+let unavailableIds = new Set();
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('fr-FR') + ' F';
@@ -31,8 +32,8 @@ function renderMenu() {
   const grid = $('menuGrid');
   if (!grid) return;
 
-  const filtered = currentCategory === 'all' 
-    ? menuItems 
+  const filtered = currentCategory === 'all'
+    ? menuItems
     : menuItems.filter(item => item.category === currentCategory);
 
   if (filtered.length === 0) {
@@ -40,19 +41,22 @@ function renderMenu() {
     return;
   }
 
-  grid.innerHTML = filtered.map(item => `
-    <article class="menu-card">
+  grid.innerHTML = filtered.map(item => {
+    const missing = unavailableIds.has(item.id);
+    return `
+    <article class="menu-card ${missing ? 'is-unavailable' : ''}" aria-disabled="${missing}">
+      ${missing ? '<span class="menu-badge-missing">Manquant</span>' : ''}
       <img src="${item.image || 'https://via.placeholder.com/300'}" alt="${item.name}" class="menu-img" />
       <div class="menu-card-body">
         <div class="menu-cat">${item.category || ''}</div>
         <h3>${item.name || 'Sans nom'}</h3>
         <div class="menu-card-bottom">
           <span class="menu-price">${fmt(item.price || 0)}</span>
-          <button class="add-btn" onclick="addToCart('${item.id}')">+</button>
+          <button class="add-btn" ${missing ? 'disabled' : ''} onclick="addToCart('${item.id}')">+</button>
         </div>
       </div>
-    </article>
-  `).join('');
+    </article>`;
+  }).join('');
 }
 
 // --- 3. GESTION DU PANIER ---
@@ -61,6 +65,11 @@ function renderMenu() {
 window.addToCart = (id) => {
   const product = menuItems.find(item => item.id === id);
   if (!product) return;
+
+  if (unavailableIds.has(id)) {
+    showToast(`${product.name} est momentanément indisponible.`);
+    return;
+  }
 
   const existing = cart.find(item => item.id === id);
   if (existing) {
@@ -153,6 +162,12 @@ window.placeOrder = async (e) => {
     return;
   }
 
+  const missingItems = cart.filter(i => unavailableIds.has(i.id));
+  if (missingItems.length) {
+    alert(`Ces produits ne sont plus disponibles : ${missingItems.map(i => i.name).join(', ')}. Retire-les de ton panier.`);
+    return;
+  }
+
   const clientName = $('clientName').value.trim();
   const clientPhone = $('clientPhone').value.trim();
   const orderBtn = $('orderBtn');
@@ -181,6 +196,17 @@ window.placeOrder = async (e) => {
     return;
   }
 
+  // Lecture de la capture en mémoire avant toute création de commande
+  let receiptBlob;
+  try {
+    receiptBlob = new Blob([await receiptFile.arrayBuffer()], { type: receiptFile.type });
+  } catch (readError) {
+    console.error('Lecture de la capture impossible :', readError);
+    $('receiptUploadStatus').classList.add('is-error');
+    $('receiptUploadStatus').textContent = 'Impossible de lire cette capture. Enregistre-la sur ton téléphone, puis choisis-la à nouveau.';
+    return;
+  }
+
   if (orderBtn) {
     orderBtn.disabled = true;
     orderBtn.textContent = 'ENVOI...';
@@ -201,6 +227,13 @@ window.placeOrder = async (e) => {
       user = data.user;
     }
     if (!user) throw new Error('Impossible de créer une session client.');
+
+    // Empêche de commander avec une session administrateur
+    const { data: isAdmin } = await supabase.rpc('is_smartjuice_admin');
+    if (isAdmin === true) {
+      throw new Error('Tu es connecté en administrateur sur ce navigateur. Déconnecte-toi du panel ou utilise la navigation privée pour commander.');
+    }
+
     if (!crypto.randomUUID) {
       throw new Error('Ton navigateur ne permet pas de sécuriser l’envoi du reçu. Essaie avec un navigateur récent.');
     }
@@ -221,7 +254,7 @@ window.placeOrder = async (e) => {
     uploadedReceiptPath = `${user.id}/${order.id}/${crypto.randomUUID()}`;
     const { error: uploadError } = await supabase.storage
       .from('smartjuice-receipts')
-      .upload(uploadedReceiptPath, receiptFile, { contentType: receiptFile.type, upsert: false });
+      .upload(uploadedReceiptPath, receiptBlob, { contentType: receiptFile.type, upsert: false });
     if (uploadError) throw uploadError;
 
     const { data: savedOrder, error: saveError } = await supabase.from('orders')
@@ -237,6 +270,9 @@ window.placeOrder = async (e) => {
   } catch (error) {
     console.error('Erreur lors de l’enregistrement Supabase de la commande :', error);
     let message = error.message || 'Impossible d’envoyer ta commande. Vérifie ta connexion et réessaie.';
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      message = 'Connexion impossible avec le serveur. Vérifie ta connexion internet, désactive le bloqueur de publicités ou le VPN, et choisis une capture enregistrée sur ton téléphone, puis réessaie.';
+    }
     if (createdOrder) {
       let receiptCleanupFailed = false;
       let rollbackFailed = false;
@@ -278,9 +314,37 @@ window.placeOrder = async (e) => {
   }
 };
 
-// --- 5. INITIALISATION DES ÉVÉNEMENTS ---
+// --- 5. DISPONIBILITÉ DU MENU (produits « manquants ») ---
+async function initAvailability() {
+  try {
+    const supabase = await window.getSmartJuiceSupabase();
+    const refresh = async () => {
+      const { data, error } = await supabase.from('menu_availability')
+        .select('product_id')
+        .eq('available', false);
+      if (error) throw error;
+      unavailableIds = new Set((data || []).map(r => r.product_id));
+      const removed = cart.filter(i => unavailableIds.has(i.id));
+      if (removed.length) {
+        cart = cart.filter(i => !unavailableIds.has(i.id));
+        updateCartUI();
+        showToast(`${removed.map(i => i.name).join(', ')} retiré du panier (indisponible)`);
+      }
+      renderMenu();
+    };
+    await refresh();
+    supabase.channel('smartjuice-menu-availability')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_availability' }, () => void refresh())
+      .subscribe();
+  } catch (error) {
+    console.error('Impossible de charger la disponibilité du menu :', error);
+  }
+}
+
+// --- 6. INITIALISATION DES ÉVÉNEMENTS ---
 document.addEventListener('DOMContentLoaded', () => {
   renderMenu();
+  initAvailability();
   $('clientPhone')?.addEventListener('input', (event) => event.target.setCustomValidity(''));
   const receiptFile = $('receiptFile');
   const receiptDropzone = $('receiptDropzone');
